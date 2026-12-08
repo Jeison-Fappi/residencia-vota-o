@@ -1,4 +1,12 @@
-node_modules
-.vercel
+node_modules/
+.vercel/
 .env
+.env.*
+!.env.example
 .DS_Store
+
+# Credenciais privadas
+*service-account*.json
+*credentials*.json
+*.pem
+*.key
