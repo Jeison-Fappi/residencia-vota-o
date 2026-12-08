@@ -1,0 +1,4 @@
+{
+  "functions": {"api/[[...route]].js": {"maxDuration": 30}},
+  "rewrites": [{"source": "/api/(.*)", "destination": "/api/[[...route]]"}]
+}
