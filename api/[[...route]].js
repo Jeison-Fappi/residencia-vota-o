@@ -2,6 +2,7 @@ import { read, append, updateCell, batchUpdateCells, ensureSchema } from '../lib
 import { CLASSES, CLASS_MAP } from '../lib/config.js';
 import { sha256, normalizeCode, makeCode, signSession, verifySession, required } from '../lib/security.js';
 import { Redis } from '@upstash/redis';
+import { randomUUID, randomBytes } from 'node:crypto';
 
 const json = (res, status, data) => { res.status(status).setHeader('Content-Type','application/json; charset=utf-8').json(data); };
 const body = req => req.body && typeof req.body === 'object' ? req.body : {};
@@ -9,10 +10,10 @@ const active = v => v === true || String(v).toLowerCase() === 'true' || String(v
 const lockKey = 'residencia-votacao:write-lock';
 async function withLock(fn) {
   const redis = Redis.fromEnv();
-  const token = `${Date.now()}-${Math.random()}`;
+  const token = randomBytes(24).toString('hex');
   let acquired = false;
   for (let i=0;i<30;i++) {
-    const result = await redis.set(lockKey, token, { nx:true, px:60000 });
+    const result = await redis.set(lockKey, token, { nx:true, px:300000 });
     if (result === 'OK') { acquired = true; break; }
     await new Promise(r => setTimeout(r, 150));
   }
@@ -26,7 +27,8 @@ function requireAdmin(req) {
   if (!session?.admin) throw new Error('Sessão administrativa inválida ou expirada.');
   return session;
 }
-async function boot() { await ensureSchema(); }
+let bootPromise;
+async function boot() { if (!bootPromise) bootPromise = ensureSchema().catch(error => { bootPromise = null; throw error; }); await bootPromise; }
 async function getVoteTotal(classCode) { return (await read('Votos')).filter(v => v.turma === classCode).reduce((n,v)=>n+Number(v.quantidade||0),0); }
 async function getLimit(classCode) { const c=(await read('Configuracoes')).find(x=>x.turma===classCode); return c ? Number(c.limite_votos||0) : 0; }
 async function saveVote(classCode, candidateId) {
@@ -152,5 +154,5 @@ export default async function handler(req,res) {
     return json(res,404,{error:'Rota não encontrada.'});
   } catch (error) { return json(res,400,{error:error.message||'Erro inesperado.'}); }
 }
-function cryptoRandomId(){return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2,12)}`;}
+function cryptoRandomId(){return randomUUID();}
 function normName(v){return String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/\s+/g,' ');}

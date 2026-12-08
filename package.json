@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "scripts": {"dev": "vercel dev", "start": "node server.js"},
+  "scripts": {"dev": "vercel dev"},
   "dependencies": {"@upstash/redis": "^1.34.3", "googleapis": "^144.0.0"},
   "devDependencies": {"vercel": "^39.1.0"}
 }
