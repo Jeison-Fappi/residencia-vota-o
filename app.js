@@ -153,7 +153,7 @@ async function loadCandidates() {
 }
 $('continue-to-candidates').addEventListener('click', async () => {
   if (!codeCopied) {
-    toast('Por favor, copie ou baixe o código antes de continuar.');
+    toast('Por favor, copie o código antes de continuar.');
     return;
   }
   try { await loadCandidates(); } catch (error) { toast(error.message); }
