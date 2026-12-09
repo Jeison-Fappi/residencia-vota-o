@@ -11,7 +11,7 @@ const DEFAULT_CLASSES = [
   ['TQC1', 'Terça e quinta • Canoas • Manhã'],
   ['TQC2', 'Terça e quinta • Canoas • Tarde']
 ];
-let classes = DEFAULT_CLASSES, generatedCode = '', selectedCandidate = '', voteChallenge = '', adminToken = '', adminData = null;
+let classes = DEFAULT_CLASSES, generatedCode = '', selectedCandidate = '', voteChallenge = '', adminToken = '', adminData = null, codeCopied = false;
 
 const api = async (path, data, method = 'POST', admin = false) => {
   const response = await fetch(`/api/${path}`, {
@@ -81,15 +81,46 @@ $('student-register-form').addEventListener('submit', async event => {
   try {
     const result = await api('register', { name: $('student-name').value, classCode: $('student-class').value });
     generatedCode = result.code;
+    // Novo código gerado: o aluno ainda precisa copiá-lo para continuar.
+    codeCopied = false;
+    $('copy-warning')?.classList.remove('hidden');
     $('generated-code').textContent = generatedCode;
     showStep('code-panel', '02', 'Seu código foi gerado', 'Guarde o código para confirmar seu voto.');
   } catch (error) { toast(error.message); }
   finally { button.disabled = false; button.textContent = 'Continuar →'; }
 });
 
+// Libera o avanço quando o aluno copia OU baixa o código.
+function markCodeSaved() {
+  codeCopied = true;
+  $('copy-warning')?.classList.add('hidden');
+}
+
 $('copy-code').addEventListener('click', async () => {
-  try { await navigator.clipboard.writeText(generatedCode); toast('Código copiado!'); }
-  catch { toast(`Não foi possível copiar. Anote seu código: ${generatedCode}`); }
+  try {
+    await navigator.clipboard.writeText(generatedCode);
+    toast('Código copiado!');
+  } catch {
+    // Alguns navegadores/celulares bloqueiam a cópia automática; o código
+    // aparece no aviso para que a pessoa possa anotá-lo.
+    toast(`Não foi possível copiar automaticamente. Anote seu código: ${generatedCode}`);
+  }
+  markCodeSaved();
+});
+
+$('download-code')?.addEventListener('click', () => {
+  const name = $('student-name').value.trim();
+  const text = `Código de confirmação da votação\r\n${name ? `Nome: ${name}\r\n` : ''}Código: ${generatedCode}\r\n\r\nGuarde este arquivo. Você vai precisar do código para confirmar seu voto.\r\n`;
+  const url = URL.createObjectURL(new Blob(['\uFEFF' + text], { type: 'text/plain;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'meu-codigo-de-votacao.txt';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast('Código baixado!');
+  markCodeSaved();
 });
 
 async function loadCandidates() {
@@ -120,7 +151,13 @@ async function loadCandidates() {
   $('continue-to-confirmation').disabled = true;
   showStep('candidate-box', '03', 'Escolha quem fez a diferença', 'Selecione um colega da sua turma.');
 }
-$('continue-to-candidates').addEventListener('click', async () => { try { await loadCandidates(); } catch (error) { toast(error.message); } });
+$('continue-to-candidates').addEventListener('click', async () => {
+  if (!codeCopied) {
+    toast('Por favor, copie ou baixe o código antes de continuar.');
+    return;
+  }
+  try { await loadCandidates(); } catch (error) { toast(error.message); }
+});
 $('existing-code-form').addEventListener('submit', async event => {
   event.preventDefault();
   generatedCode = $('existing-code').value.trim();
@@ -147,6 +184,7 @@ $('confirmation-form').addEventListener('submit', async event => {
     generatedCode = '';
     selectedCandidate = '';
     voteChallenge = '';
+    codeCopied = false;
   } catch (error) { toast(error.message); }
   finally { button.disabled = false; button.textContent = 'Confirmar e registrar meu voto ✓'; }
 });
@@ -166,6 +204,7 @@ $('home-logo').addEventListener('click', () => {
   generatedCode = '';
   selectedCandidate = '';
   voteChallenge = '';
+  codeCopied = false;
   showStep('student-register-form', '01', 'Identifique-se para votar', 'Informe seu nome completo e sua turma para iniciar.');
   window.scrollTo({ top: 0, behavior: 'smooth' });
 });
