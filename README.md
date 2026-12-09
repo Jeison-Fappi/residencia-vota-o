@@ -1,105 +1,98 @@
 # Residência Full Stack 5.0 — Votação Web
 
-Portabilidade do projeto Google Apps Script para uma aplicação web na Vercel. A interface não exige conta Google nem e-mail dos participantes. O Google Sheets é acessado exclusivamente pelo backend usando uma Service Account.
+Portabilidade do projeto Google Apps Script para uma aplicação web na Vercel. Os alunos não precisam de conta Google nem e-mail. O Google Sheets é acessado somente pelo backend usando uma Service Account.
 
 ## O que está incluído
 
-- Banner original recuperado do HTML anterior (`public/banner.webp`).
-- Cadastro por nome e turma, geração de código individual, escolha de colega da própria turma e confirmação digitando novamente o código.
-- Bloqueio de voto duplicado e de voto em si mesmo.
-- Área administrativa protegida por senha e sessão assinada.
-- Importação em lote com exibição única dos códigos gerados.
-- Lista de participantes com status **Votou / Pendente**, filtros por turma e situação.
-- Apuração agregada por turma e candidato.
-- Limite de votos configurável por turma (0 = ilimitado).
-- Bloqueio de gravações concorrentes por lock distribuído no Upstash Redis.
-- Migração dos hashes de códigos da antiga aba `Codigos` para as novas colunas da aba `Alunos`.
+- Banner e identidade visual existentes (`banner.webp` na raiz de publicação).
+- Cadastro de aluno novo por nome e turma, com código individual criptograficamente seguro.
+- Acesso de aluno já cadastrado usando o código que recebeu anteriormente.
+- Escolha de colega ativo da própria turma e confirmação digitando novamente o código.
+- Área da organização com importação em lote, cadastro individual, exportação única dos códigos, lista de participação, resultados agregados, limites e ativação/desativação de participantes.
+- Reset de votos separado do reset completo dos cadastros.
+- Trava distribuída do Upstash Redis e gravação em lote da participação e apuração.
 
-## Estrutura do projeto
+## Estrutura
 
 ```text
-residencia-votacao/
-├── api/[[...route]].js   # API serverless
-├── lib/
-│   ├── config.js
-│   ├── security.js
-│   └── sheets.js
-├── public/banner.webp   # banner original
-├── index.html
-├── app.js
-├── styles.css
-├── package.json
-├── vercel.json
-└── .env.example
+api/[[...route]].js   API Vercel
+lib/config.js         turmas
+lib/security.js       códigos e sessões assinadas
+lib/sheets.js         acesso ao Sheets e migração controlada
+banner.webp           banner
+index.html, app.js, styles.css
+scripts/migrate.js    migração manual, fora das requisições
+test/                 testes automatizados com mocks
 ```
 
-## 1. Preparar a planilha
+## Planilha e migração
 
-1. Crie uma cópia de segurança da planilha atual antes de conectar a aplicação.
-2. A planilha precisa ter as abas antigas `Alunos`, `Codigos` e `Votos` ou estar vazia.
-3. Compartilhe a planilha com o e-mail da Service Account como **Editor**. Os alunos não recebem acesso à planilha.
-4. Na primeira chamada à API, o backend cria `Configuracoes`, completa os cabeçalhos novos e migra os hashes antigos de `Codigos` para as colunas F/G de `Alunos`.
-
-A estrutura usada passa a ser:
+Faça uma cópia de segurança antes de conectar uma planilha. A estrutura é:
 
 - `Alunos`: `id`, `nome`, `turma`, `ativo`, `criado_em`, `codigo_hash`, `codigo_utilizado`.
-- `Votos`: `turma`, `candidato_id`, `quantidade`.
+- `Codigos`: origem histórica da migração; não armazena novos códigos.
+- `Votos`: somente `turma`, `candidato_id`, `quantidade` agregada.
 - `Configuracoes`: `turma`, `limite_votos`, `ativa`.
-- `Codigos`: mantida como origem histórica da migração; não é usada para novos cadastros.
 
-## 2. Criar credencial Google
+O backend não cria abas, muda cabeçalhos nem migra dados durante requisições. Para testar, aponte `.env.local` para a **cópia** da planilha e a chave da Service Account autorizada nela. Preencha as variáveis na seção abaixo e execute:
 
-1. No Google Cloud, crie/seleciona um projeto e habilite **Google Sheets API**.
-2. Crie uma Service Account e gere uma chave JSON.
-3. Copie o `client_email` da chave e compartilhe a planilha com esse e-mail como Editor.
-4. Não envie a chave para o GitHub e não a coloque em `index.html`, `app.js` ou qualquer arquivo público.
+```powershell
+$env:CONFIRM_SHEETS_MIGRATION = '1'
+npm run migrate:schema
+Remove-Item Env:CONFIRM_SHEETS_MIGRATION
+```
 
-## 3. Configurar Upstash Redis
+O script verifica os cabeçalhos antes de alterá-los, completa as colunas compatíveis de `Alunos`, migra hashes de `Codigos` sem apagar a origem e inclui configurações ausentes. É idempotente. Confira a planilha de cópia depois da migração antes de configurar qualquer ambiente com os dados reais.
 
-Crie um banco Redis gratuito no Upstash e obtenha a REST URL e o REST Token. Ele é usado somente como trava distribuída para serializar gravações simultâneas; os dados oficiais continuam no Google Sheets.
+## Variáveis de ambiente
 
-## 4. Publicar na Vercel
-
-1. Envie esta pasta para um repositório GitHub privado.
-2. Importe o repositório na Vercel.
-3. Configure as variáveis de ambiente abaixo em **Project → Settings → Environment Variables**:
+Configure estes nomes na Vercel em **Project → Settings → Environment Variables**. O JSON da Service Account deve ser válido, com `private_key` escapada como `\n` dentro do JSON.
 
 | Variável | Conteúdo |
 |---|---|
 | `GOOGLE_SHEET_ID` | ID da planilha (entre `/d/` e `/edit` na URL) |
-| `GOOGLE_SERVICE_ACCOUNT_JSON` | JSON completo da chave da Service Account, em uma linha |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | JSON completo da Service Account |
 | `ADMIN_PASSWORD` | Senha forte da organização |
 | `SESSION_SECRET` | Segredo aleatório com pelo menos 32 caracteres |
 | `UPSTASH_REDIS_REST_URL` | REST URL do Upstash |
 | `UPSTASH_REDIS_REST_TOKEN` | REST Token do Upstash |
 
-4. Faça o Deploy. A Vercel publica o frontend e as funções `/api` no mesmo domínio.
+Nunca envie valores de credenciais pelo chat nem os inclua no código. `.env.local`, `.env` e arquivos de credencial são ignorados pelo Git.
 
-## 5. Rodar localmente
+## Vercel e publicação
+
+O preset apropriado é **Other**, pois a interface é HTML/CSS/JavaScript sem etapa de compilação. A raiz do projeto deve ser a raiz do repositório; deixe o Build Command vazio e o Install Command automático.
+
+O `vercel.json` fixa `framework: null` e `outputDirectory: "."`. No preset Other, a Vercel escolhe `public` como saída padrão quando essa pasta existe. Ela foi removida como diretório de publicação; o banner está na raiz junto a `index.html`, `app.js` e `styles.css`. Assim `/banner.webp` e os outros arquivos são servidos pela mesma saída. `/api/...` continua associado à função catch-all, sem rewrite adicional.
+
+Depois de revisar o Preview, publique por merge na `main` ou pelo fluxo usual do projeto. A alteração não realiza deploy por si mesma. Verifique `/`, `/app.js`, `/styles.css` e `/banner.webp` (HTTP 200) e `/api/health` (`{"status":"ok"}`).
+
+## Desenvolvimento e testes
 
 ```bash
 npm install
-cp .env.example .env
-# Preencha as variáveis no .env
 npm run dev
+npm test
 ```
 
-## Segurança e observações importantes
+O servidor local usa `scripts/dev-server.js` e executa as mesmas rotas da API sem exigir login no Vercel CLI nem Upstash. Abra o endereço exibido no terminal (por padrão `http://localhost:3000`); não use Live Server na porta 5501. Se `GOOGLE_SHEET_ID` e um `GOOGLE_SERVICE_ACCOUNT_JSON` válido estiverem em `.env.local` ou `.env`, o servidor usa o Google Sheets real. Sem essas duas variáveis, usa uma demonstração isolada em memória cujos dados somem ao encerrar. A senha da área Organização usa `ADMIN_PASSWORD` do arquivo de ambiente; se não existir, o terminal informa uma senha temporária. Em produção, a Vercel usa Google Sheets e Upstash pelas variáveis de ambiente configuradas no projeto. Os testes automatizados usam mocks locais e não alteram uma planilha.
 
-- Não há login Google, coleta de e-mail ou conta para alunos.
-- A senha administrativa só é verificada no backend. O token de sessão tem validade de 8 horas.
+## Segurança e sigilo
+
 - O navegador nunca recebe a chave da Service Account.
-- O voto fica agregado por turma/candidato; o status de participação fica separado na linha do aluno. Não é armazenada uma coluna que associe o aluno votante ao candidato escolhido.
-- A planilha é um armazenamento simples, não um banco transacional. O lock Redis serializa operações de gravação, mas a combinação Sheets + Redis deve ser testada com uma cópia da planilha e carga simultânea antes da votação real.
-- A API cria as abas/cabeçalhos necessários na primeira chamada. Faça backup antes de conectar uma planilha com dados reais.
-- A antiga planilha pode conter hashes de códigos; a migração preserva o uso desses códigos. Códigos em texto puro não podem ser recuperados a partir de hashes.
-- O limite é um teto para votos registrados por turma. `0` significa ilimitado. A configuração não aumenta o número de participantes cadastrados.
+- O banco guarda hashes, nunca códigos em texto puro.
+- O código é validado novamente no backend na confirmação. Um desafio assinado e curto vincula o código confirmado ao aluno que carregou a lista de candidatos.
+- O voto é contado em uma chamada de atualização em lote junto com a marca de participação; a planilha não armazena o ID do eleitor na linha agregada de votos.
+- A interface administrativa informa quem participou e mostra contagens agregadas por candidato. Não mantém a associação entre eleitor e candidato. Horários ou outros metadados externos ainda podem permitir correlação; não se declara anonimato absoluto.
+- O lock Redis expira em 90 segundos e a função tem duração máxima de 30 segundos. O desbloqueio compara o token do lock antes de liberá-lo.
+- Rotas públicas e login têm rate limit; o código tem 50 bits de entropia e é gerado por `crypto.randomInt`.
+- A combinação Sheets + Redis deve ser ensaiada com cópia e carga simultânea. Esses serviços externos não foram testados pelos testes automatizados.
 
-## Teste recomendado antes da abertura
+## Ensaio recomendado
 
-1. Cadastre dois participantes de teste na mesma turma.
-2. Confirme que cada código é exibido apenas no cadastro e que o código pode ser usado uma única vez.
-3. Faça uma votação e confira que o painel mostra o participante como **Votou**, sem exibir sua escolha individual.
-4. Defina limite 1 para a turma e tente registrar um segundo voto: a API deve bloquear.
-5. Teste dois envios simultâneos e valide o comportamento do lock.
-6. Confira resultados, filtros, importação em lote e reset em uma planilha de teste.
+1. Cadastre duas pessoas de teste na mesma turma pela cópia da planilha.
+2. Teste o código recém-criado e um código migrado da aba `Codigos`.
+3. Confirme que cada código só vota uma vez e que o painel não mostra escolha individual.
+4. Configure o limite 1 e confirme que um segundo voto é bloqueado.
+5. Envie duas requisições simultâneas e confira o total agregado.
+6. Teste importação/exportação, filtros, ativação de aluno, reset de votos e reset completo na cópia.

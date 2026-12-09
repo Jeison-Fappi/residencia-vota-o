@@ -2,11 +2,11 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#f5f7f7"><title>Residência Full Stack 5.0 | Votação</title>
+  <meta name="theme-color" content="#172a35"><title>Residência Full Stack 5.0 | Votação</title>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-<header class="site-header"><div class="brand"><span class="brand-symbol">&lt;/&gt;</span><span>RESIDÊNCIA <b>FULL STACK 5.0</b></span></div><button class="admin-link" id="admin-open">Organização</button></header>
+<header class="site-header"><button class="brand" id="home-logo" type="button" aria-label="Voltar para a tela inicial"><span class="brand-symbol">&lt;/&gt;</span><span>RESIDÊNCIA <b>FULL STACK 5.0</b></span></button><button class="admin-link" id="admin-open" type="button">Organização</button></header>
 <main>
   <section class="hero"><img src="/banner.webp" alt="Residência Full Stack 5.0 — Eldorado e Petrobras"></section>
   <section class="intro"><span class="kicker">RESIDÊNCIA FULL STACK 5.0</span><h1>Reconheça quem<br><em>faz a diferença.</em></h1><p>Uma votação por turma, um vencedor em cada grupo. Participe e valorize quem fez essa jornada acontecer com você.</p></section>
@@ -17,7 +17,7 @@
     <div id="code-panel" class="hidden"><h3>Seu código de confirmação</h3><p>Guarde este código. Você precisará digitá-lo novamente para confirmar seu voto.</p><div class="new-code"><strong id="generated-code"></strong><button type="button" class="btn btn-outline" id="copy-code">Copiar código</button></div><p class="muted">Este código será exibido somente agora. Guarde-o antes de continuar.</p><button class="btn btn-primary" id="continue-to-candidates">Escolher um colega →</button></div>
     <div id="candidate-box" class="hidden"><div class="class-pill" id="class-pill"></div><h3>Escolha um colega da sua turma</h3><div id="candidate-list" class="candidate-list"></div><button class="btn btn-primary" id="continue-to-confirmation" disabled>Continuar →</button></div>
     <div id="confirmation-panel" class="hidden"><h3>Confirme seu voto</h3><p>Confira sua escolha e informe o código que recebeu no início.</p><div class="class-pill">Candidato escolhido: <strong id="selected-candidate-name"></strong></div><form id="confirmation-form" class="stack"><label for="confirmation-code">Código de confirmação</label><input id="confirmation-code" required maxlength="20" autocomplete="off" placeholder="ABCDE-FG234"><button class="btn btn-primary" id="submit-vote">Confirmar e registrar meu voto ✓</button></form><button class="btn btn-quiet" id="back-to-candidates" type="button">← Voltar à escolha</button></div>
-    <div class="privacy"><span>◉</span><div><b>Voto secreto</b><small>O registro da apuração não armazena a identidade do votante.</small></div></div>
+    <div class="privacy"><span>◉</span><div><b>Apuração separada da participação</b><small>A planilha não associa o aluno ao candidato escolhido. Horários e outros metadados ainda podem permitir correlação.</small></div></div>
   </section>
   <section class="panel success-panel hidden" id="success-panel"><div class="success-mark">✓</div><h2>Voto registrado com sucesso!</h2><p class="muted">Seu voto foi computado. Obrigado por participar e valorizar quem fez a diferença nesta jornada!</p><div class="privacy"><span>◉</span><div><b>Participação concluída</b><small>Seu código não poderá ser utilizado novamente.</small></div></div></section>
   <section class="panel hidden" id="admin-panel"><div class="panel-heading"><span class="step">ADM</span><div><h2>Área da organização</h2><p>Resultados, participantes e controle da votação.</p></div></div>
@@ -25,13 +25,14 @@
     <div id="admin-content" class="hidden">
       <div class="admin-tabs"><button class="admin-tab active" data-view="admin-students">Participantes</button><button class="admin-tab" data-view="admin-limits">Limites por turma</button><button class="admin-tab" data-view="admin-results">Resultados</button><button class="admin-tab" data-view="admin-tools">Limpeza</button></div>
       <div id="admin-students" class="admin-view"><div class="stats-grid" id="admin-summary"></div>
+        <h3>Cadastrar participante</h3><p class="muted">O código será mostrado uma única vez para distribuição.</p><form id="admin-add-form" class="stack"><label for="admin-add-name">Nome completo</label><input id="admin-add-name" required maxlength="80" placeholder="Ex.: Ana Silva"><label for="admin-add-class">Turma</label><select id="admin-add-class" required></select><button class="btn btn-outline">Cadastrar participante</button></form><div id="admin-add-output" class="hidden"></div>
         <h3>Importar alunos em lote</h3><p class="muted">Selecione uma turma e cole os nomes abaixo, um por linha. Os códigos serão gerados e exibidos uma única vez para distribuição.</p>
         <form id="import-students-form" class="stack"><label for="import-class">Turma</label><select id="import-class" required></select><label for="import-names">Nomes dos alunos</label><textarea id="import-names" rows="6" maxlength="30000" placeholder="Ana Silva&#10;Pedro Santos"></textarea><div class="import-hint" id="import-preview">Nenhum nome informado.</div><button class="btn btn-primary">Importar participantes</button></form><div id="import-output" class="hidden"></div>
         <h3>Participantes e situação</h3><div class="filter-row"><select id="student-filter"><option value="">Todas as turmas</option></select><select id="status-filter"><option value="all">Todos</option><option value="pending">Pendentes</option><option value="voted">Já votaram</option></select><button class="btn btn-outline" id="refresh-admin">Atualizar</button></div><div id="student-list" class="student-list"></div>
       </div>
       <div id="admin-limits" class="admin-view hidden"><h3>Limite de votos por turma</h3><p class="muted">Defina o total máximo de votos que cada turma poderá registrar. Use 0 para não estabelecer limite. O sistema bloqueia novos votos ao atingir o valor configurado.</p><form id="limits-form" class="stack"><div id="limits-list"></div><button class="btn btn-primary">Salvar limites</button></form></div>
       <div id="admin-results" class="admin-view hidden"><div id="results-list"></div></div>
-      <div id="admin-tools" class="admin-view hidden"><h3>Gerenciamento da votação</h3><p class="muted">A limpeza zera a apuração e libera novamente os códigos dos participantes. Não remove os cadastros.</p><button class="btn btn-danger" id="reset-votes">Zerar votos e liberar códigos</button></div>
+      <div id="admin-tools" class="admin-view hidden"><h3>Gerenciamento da votação</h3><p class="muted">Esta operação zera a apuração e libera novamente os códigos dos participantes. Não remove os cadastros.</p><button class="btn btn-danger" id="reset-votes">Zerar votos e liberar códigos</button><h3>Reinício completo</h3><p class="muted">Remove os cadastros, os códigos e a apuração. Os limites por turma são mantidos.</p><button class="btn btn-danger" id="reset-all">Apagar cadastros e votação</button></div>
     </div>
   </section>
 </main><div id="toast" class="toast hidden" role="status" aria-live="polite"></div>

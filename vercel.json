@@ -1,4 +1,6 @@
 {
-  "functions": {"api/[[...route]].js": {"maxDuration": 30}},
-  "rewrites": [{"source": "/api/(.*)", "destination": "/api/[[...route]]"}]
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "outputDirectory": ".",
+  "functions": {"api/[[...route]].js": {"maxDuration": 30}}
 }
