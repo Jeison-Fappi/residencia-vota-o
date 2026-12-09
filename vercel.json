@@ -1,6 +1,6 @@
-{
+﻿{
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "outputDirectory": ".",
-  "functions": {"api/[[...route]].js": {"maxDuration": 30}}
+  "functions": {"api/[...route].js": {"maxDuration": 30}}
 }
